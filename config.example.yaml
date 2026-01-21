@@ -70,6 +70,20 @@ quota-exceeded:
   switch-project: true # Whether to automatically switch to another project when a quota is exceeded
   switch-preview-model: true # Whether to automatically switch to a preview model when a quota is exceeded
 
+# Quota pre-checking: Filter accounts based on remaining quota percentage before making API requests
+quota-check:
+  enabled: false # When true, accounts with low quota will be temporarily excluded (default: false for backward compatibility)
+  min-remaining-percent: 10 # Minimum remaining quota percentage (0-100) required to use an account (default: 10)
+  include-providers: # OAuth providers to apply quota checking (default: all OAuth providers)
+    - "claude"
+    - "codex"
+    - "gemini-cli"
+    - "vertex"
+    - "aistudio"
+    - "antigravity"
+    - "qwen"
+    - "iflow"
+
 # Routing strategy for selecting credentials when multiple match.
 routing:
   strategy: "round-robin" # round-robin (default), fill-first

@@ -75,6 +75,16 @@ type QuotaState struct {
 	NextRecoverAt time.Time `json:"next_recover_at"`
 	// BackoffLevel stores the progressive cooldown exponent used for rate limits.
 	BackoffLevel int `json:"backoff_level,omitempty"`
+
+	// Total is the total quota limit (in tokens, requests, or credits depending on provider).
+	// When 0, indicates unlimited quota or quota information is unavailable.
+	Total int64 `json:"total,omitempty"`
+	// Used is the amount of quota already consumed.
+	Used int64 `json:"used,omitempty"`
+	// Remaining is the amount of quota still available.
+	Remaining int64 `json:"remaining,omitempty"`
+	// LastUpdated is the timestamp when quota information was last refreshed.
+	LastUpdated time.Time `json:"last_updated,omitempty"`
 }
 
 // ModelState captures the execution state for a specific model under an auth entry.

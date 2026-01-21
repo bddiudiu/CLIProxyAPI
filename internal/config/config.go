@@ -65,6 +65,9 @@ type Config struct {
 	// QuotaExceeded defines the behavior when a quota is exceeded.
 	QuotaExceeded QuotaExceeded `yaml:"quota-exceeded" json:"quota-exceeded"`
 
+	// QuotaCheck defines quota pre-checking settings for filtering accounts based on remaining quota percentage.
+	QuotaCheck QuotaCheck `yaml:"quota-check" json:"quota-check"`
+
 	// Routing controls credential selection behavior.
 	Routing RoutingConfig `yaml:"routing" json:"routing"`
 
@@ -143,6 +146,22 @@ type QuotaExceeded struct {
 
 	// SwitchPreviewModel indicates whether to automatically switch to a preview model when a quota is exceeded.
 	SwitchPreviewModel bool `yaml:"switch-preview-model" json:"switch-preview-model"`
+}
+
+// QuotaCheck defines the quota pre-checking mechanism for filtering accounts
+// based on remaining quota percentage before making API requests.
+type QuotaCheck struct {
+	// Enabled toggles the quota checking feature. When false, no quota filtering is performed.
+	Enabled bool `yaml:"enabled" json:"enabled"`
+
+	// MinRemainingPercent is the minimum remaining quota percentage (0-100) required for an account to be used.
+	// Accounts with quota below this threshold will be temporarily excluded until quota recovers.
+	MinRemainingPercent float64 `yaml:"min-remaining-percent" json:"min-remaining-percent"`
+
+	// IncludeProviders lists OAuth provider names to which quota checking applies.
+	// Supported values: "claude", "codex", "gemini-cli", "vertex", "aistudio", "antigravity", "qwen", "iflow".
+	// If empty, defaults to all OAuth providers.
+	IncludeProviders []string `yaml:"include-providers,omitempty" json:"include-providers,omitempty"`
 }
 
 // RoutingConfig configures how credentials are selected for requests.
@@ -565,6 +584,9 @@ func LoadConfigOptional(configFile string, optional bool) (*Config, error) {
 	// Sanitize Claude key headers
 	cfg.SanitizeClaudeKeys()
 
+	// Validate and normalize quota checking configuration
+	cfg.SanitizeQuotaCheck()
+
 	// Sanitize OpenAI compatibility providers: drop entries without base-url
 	cfg.SanitizeOpenAICompatibility()
 
@@ -740,6 +762,38 @@ func (cfg *Config) SanitizeClaudeKeys() {
 		entry.Prefix = normalizeModelPrefix(entry.Prefix)
 		entry.Headers = NormalizeHeaders(entry.Headers)
 		entry.ExcludedModels = NormalizeExcludedModels(entry.ExcludedModels)
+	}
+}
+
+// SanitizeQuotaCheck validates and normalizes quota checking configuration.
+// It enforces threshold range (0-100) and normalizes provider names.
+func (cfg *Config) SanitizeQuotaCheck() {
+	if cfg == nil {
+		return
+	}
+	// Clamp MinRemainingPercent to valid range [0, 100]
+	if cfg.QuotaCheck.MinRemainingPercent < 0 {
+		cfg.QuotaCheck.MinRemainingPercent = 0
+	}
+	if cfg.QuotaCheck.MinRemainingPercent > 100 {
+		cfg.QuotaCheck.MinRemainingPercent = 100
+	}
+	// Normalize provider names: trim, lowercase, deduplicate
+	if len(cfg.QuotaCheck.IncludeProviders) > 0 {
+		seen := make(map[string]struct{}, len(cfg.QuotaCheck.IncludeProviders))
+		normalized := make([]string, 0, len(cfg.QuotaCheck.IncludeProviders))
+		for _, provider := range cfg.QuotaCheck.IncludeProviders {
+			p := strings.ToLower(strings.TrimSpace(provider))
+			if p == "" {
+				continue
+			}
+			if _, exists := seen[p]; exists {
+				continue
+			}
+			seen[p] = struct{}{}
+			normalized = append(normalized, p)
+		}
+		cfg.QuotaCheck.IncludeProviders = normalized
 	}
 }
 

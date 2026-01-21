@@ -1708,6 +1708,21 @@ func (m *Manager) pickNext(ctx context.Context, provider, model string, opts cli
 		m.mu.RUnlock()
 		return nil, nil, &Error{Code: "auth_not_found", Message: "no auth available"}
 	}
+	// Apply quota-based filtering before selector picks an account
+	cfg, _ := m.runtimeConfig.Load().(*internalconfig.Config)
+	if cfg == nil {
+		cfg = &internalconfig.Config{}
+	}
+	beforeQuotaFilter := len(candidates)
+	candidates = FilterAvailableAccounts(candidates, cfg.QuotaCheck)
+	if len(candidates) == 0 {
+		m.mu.RUnlock()
+		if cfg.QuotaCheck.Enabled {
+			log.Debugf("Quota filter excluded all %d account(s) for provider %s", beforeQuotaFilter, provider)
+			return nil, nil, &Error{Code: "quota_insufficient", Message: "all accounts have insufficient quota"}
+		}
+		return nil, nil, &Error{Code: "auth_not_found", Message: "no auth available"}
+	}
 	selected, errPick := m.selector.Pick(ctx, provider, model, opts, candidates)
 	if errPick != nil {
 		m.mu.RUnlock()
@@ -1778,6 +1793,21 @@ func (m *Manager) pickNextMixed(ctx context.Context, providers []string, model s
 	}
 	if len(candidates) == 0 {
 		m.mu.RUnlock()
+		return nil, nil, "", &Error{Code: "auth_not_found", Message: "no auth available"}
+	}
+	// Apply quota-based filtering before selector picks an account
+	cfg, _ := m.runtimeConfig.Load().(*internalconfig.Config)
+	if cfg == nil {
+		cfg = &internalconfig.Config{}
+	}
+	beforeQuotaFilter := len(candidates)
+	candidates = FilterAvailableAccounts(candidates, cfg.QuotaCheck)
+	if len(candidates) == 0 {
+		m.mu.RUnlock()
+		if cfg.QuotaCheck.Enabled {
+			log.Debugf("Quota filter excluded all %d account(s) for mixed providers", beforeQuotaFilter)
+			return nil, nil, "", &Error{Code: "quota_insufficient", Message: "all accounts have insufficient quota"}
+		}
 		return nil, nil, "", &Error{Code: "auth_not_found", Message: "no auth available"}
 	}
 	selected, errPick := m.selector.Pick(ctx, "mixed", model, opts, candidates)
